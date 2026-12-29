@@ -48,3 +48,16 @@ button:hover { background: #ebe7e8; }
 @media (max-height: 480px) { /* 눕힌 폰 */
   .hud { padding-top: 4px; } .foot { flex-direction: row; align-items: end; padding-bottom: 8px; } .tip { font-size: 15px; min-height: 0; max-width: 15em; }
 }
+
+/* 던전 */
+#stage { background: #05060d; color: #f3ead8; } .board canvas { cursor: pointer; }
+.hud { padding-top: 18px; } .hud h1 { font: 400 26px/1 "Black Han Sans", var(--font); letter-spacing: 0; text-shadow: 0 2px 12px #000; } .num, .hud a { text-shadow: 0 1px 6px #000; } .num b { font-size: 20px; }
+.life { display: flex; gap: 6px; } .life i { width: 22px; height: 20px; background: #ffffff24; clip-path: path("M11 20C-3 11 0 0 6 0c3 0 5 3 5 3s2-3 5-3c6 0 9 11-5 20z"); } .life .on { background: linear-gradient(#ff6a6a, #c3122f); }
+.tip { text-shadow: 0 1px 8px #000, 0 0 2px #000; } .keys button { background: #1a1722d9; color: #f3ead8; box-shadow: inset 0 0 0 1px #c79a4e8c, 0 4px 18px #0009; } .keys button:hover { background: #3a2c20; } .keys .on { background: #0e6f66; } .keys .quiet { background: none; box-shadow: none; text-shadow: 0 1px 6px #000; } .keys .quiet:hover { background: #ffffff14; }
+:focus-visible { outline-color: #ffc04a; }
+.over { background: radial-gradient(#05060db8, #05060df2); color: #f3ead8; } .over h2, .title h2 { font: 400 clamp(44px, 8vw, 88px)/1.05 "Black Han Sans", var(--font); letter-spacing: 0; text-shadow: 0 6px 40px #000; } .over p { color: #d8ccb8; } .over h2 { font-size: clamp(38px, 6vw, 64px); }
+.btn, .btn:hover { background: linear-gradient(#e0b265, #a4662a); color: #1d1108; font-weight: 700; font-size: 19px; padding: 15px 44px; box-shadow: inset 0 1px 0 #ffe9b8, 0 8px 30px #000a; } .btn:hover { filter: brightness(1.12); }
+.pop { color: #ffd57a; font: 400 34px "Black Han Sans", var(--font); text-shadow: 0 0 18px #ff8a2a, 0 2px 0 #000; } .pop.big { font-size: 60px; }
+.title { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; padding: 0 var(--side); gap: 18px; background: linear-gradient(90deg, #05060dd9, #05060d73 38%, transparent 62%); transition: opacity .6s; } .title h2 { font-size: clamp(76px, 13vw, 176px); color: #fff2d8; } .title p { font-size: clamp(18px, 2vw, 24px); line-height: 1.6; color: #e6d8c0; text-shadow: 0 2px 14px #000; } .title .btn { margin-top: 14px; font-size: 22px; } .title.off { opacity: 0; pointer-events: none; }
+.intro .hud, .intro .foot { visibility: hidden; } .loading { color: #d8ccb8; }
+@media (max-width: 760px) { .title { justify-content: flex-end; padding-bottom: 12vh; background: linear-gradient(0deg, #05060df0, #05060d99 42%, transparent 70%); } }

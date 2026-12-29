@@ -1,0 +1,3 @@
+3D 모델과 동작: KayKit, Kay Lousberg (www.kaylousberg.com), CC0 1.0
+- Dungeon Remastered 1.0, Character Pack: Adventurers 1.0, Character Pack: Skeletons 1.0
+필요한 부분만 골라 하나로 묶고 meshopt로 압축했다.

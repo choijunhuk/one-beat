@@ -53,27 +53,4 @@ export function kit(root, id, name) {
   return k;
 }
 
-/** three.js 화면. 창 크기가 바뀌면 fit(가로세로비)를 부른다 */
-export async function space(k, fit) {
-  const THREE = await import("https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js");
-  const r = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
-  r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
-  r.domElement.tabIndex = 0; k.board.append(r.domElement);
-  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(32, 1, .1, 400);
-  let sharp = Math.min(devicePixelRatio || 1, 2), frames = 0, spent = 0;
-  const watch = (dt) => { // 느린 기기에서는 해상도를 낮춰 부드럽게
-    spent += dt; if (++frames < 80) return;
-    if (spent / frames > .027 && sharp > .75) { sharp = Math.max(.75, sharp * .75); size(); }
-    frames = spent = 0;
-  };
-  const size = () => {
-    const w = k.board.clientWidth, h = k.board.clientHeight; if (!w || !h) return;
-    r.setPixelRatio(sharp); r.setSize(w, h, false); camera.aspect = w / h; fit(camera, w / h, THREE); camera.updateProjectionMatrix();
-    r.render(scene, camera); // 크기를 바꾸면 그림이 지워지므로 바로 다시 그린다
-  };
-  const ro = new ResizeObserver(() => requestAnimationFrame(size)); ro.observe(k.board);
-  k.onStop(() => { ro.disconnect(); scene.traverse((o) => { o.geometry?.dispose(); [o.material].flat().forEach((m) => m?.dispose?.()); }); r.dispose(); });
-  size();
-  return { THREE, renderer: r, scene, camera, size, watch };
-}
 export const ease = (t) => 1 - (1 - t) ** 3;
