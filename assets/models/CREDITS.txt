@@ -1,3 +1,6 @@
-3D 모델과 동작: KayKit, Kay Lousberg (www.kaylousberg.com), CC0 1.0
-- Dungeon Remastered 1.0, Character Pack: Adventurers 1.0, Character Pack: Skeletons 1.0
-필요한 부분만 골라 하나로 묶고 meshopt로 압축했다.
+모두 Kay Lousberg (www.kaylousberg.com)의 CC0 1.0 자료를 골라 줄인 것입니다.
+KayKit Dungeon Remastered 1.0: dungeon.glb
+KayKit Character Pack Adventurers 1.0: thief.glb, axe.glb, extra.glb의 큰 칼
+KayKit Character Pack Skeletons 1.0: spear.glb, mage.glb, bomber.glb, brute.glb, arms.glb, moves.glb
+KayKit Halloween Bits 1.0: extra.glb의 호박, 관, 묘비, 뼈
+왕관과 창, 불꽃, 소리, 아이콘은 코드로 만듭니다.

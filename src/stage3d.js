@@ -18,21 +18,21 @@ float h3(vec3 p){ p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y
 float n3(vec3 x){ vec3 i = floor(x), f = fract(x); f = f*f*(3.-2.*f); return mix(mix(mix(h3(i), h3(i+vec3(1,0,0)), f.x), mix(h3(i+vec3(0,1,0)), h3(i+vec3(1,1,0)), f.x), f.y), mix(mix(h3(i+vec3(0,0,1)), h3(i+vec3(1,0,1)), f.x), mix(h3(i+vec3(0,1,1)), h3(i+vec3(1,1,1)), f.x), f.y), f.z); }
 float fbm(vec3 p){ return n3(p)*.5 + n3(p*2.1)*.25 + n3(p*4.3)*.15 + n3(p*9.1)*.1; }`;
 
-/** 단색 모델에 돌의 얼룩, 거칠기, 잔 요철을 입힌다 */
-export function stone(mat, { scale = 1.6, bump = .5, stain = .55, wet = .35 } = {}) {
-  mat.roughness = .9; mat.metalness = 0;
+/** 단색 모델에 돌의 얼룩, 젖은 자리, 잔 요철을 입힌다. 요철은 화면 미분으로 구해 잡음을 한 번만 계산한다 */
+export function stone(mat, { scale = 1.6, bump = .3, stain = .5, wet = .35, moss = .4 } = {}) {
+  mat.roughness = .88; mat.metalness = 0;
   mat.onBeforeCompile = (s) => {
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vW;").replace("#include <worldpos_vertex>", "#include <worldpos_vertex>\nvW = (modelMatrix * vec4(transformed, 1.)).xyz;");
     s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec3 vW;${NOISE}`)
       .replace("#include <map_fragment>", `#include <map_fragment>
-        float g0 = fbm(vW * ${scale.toFixed(2)}), g1 = fbm(vW * ${(scale * 5).toFixed(2)} + 7.);
-        diffuseColor.rgb *= mix(1., .45 + g0 * 1.1, ${stain.toFixed(2)}) * (.86 + g1 * .28);
-        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.72, .86, .74), smoothstep(.52, .72, fbm(vW * .7 + 3.)) * .5);`)
-      .replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor - smoothstep(.5, .68, fbm(vW * .9 + 11.)) * ${wet.toFixed(2)} + (g1 - .5) * .3, .28, 1.);`)
+        float g0 = fbm(vW * ${scale.toFixed(2)}), g1 = n3(vW * ${(scale * 11).toFixed(2)} + 7.) * .6 + n3(vW * ${(scale * 23).toFixed(2)}) * .4, g2 = n3(vW * .9 + 11.);
+        diffuseColor.rgb *= mix(1., .5 + g0 * 1.05, ${stain.toFixed(2)}) * (.92 + g1 * .16);
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.7, .88, .72), smoothstep(.5, .75, g2) * ${moss.toFixed(2)});`)
+      .replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor - smoothstep(.45, .7, g2) * ${wet.toFixed(2)} + (g1 - .5) * .25, .3, 1.);`)
       .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
-        { float e = .02; vec3 q = vW * ${(scale * 4).toFixed(2)}; float b = fbm(q); vec3 gr = vec3(fbm(q + vec3(e*8.,0,0)) - b, fbm(q + vec3(0,e*8.,0)) - b, fbm(q + vec3(0,0,e*8.)) - b) / (e*8.); normal = normalize(normal - (viewMatrix * vec4(gr, 0.)).xyz * ${bump.toFixed(2)}); }`);
+        { vec3 X = dFdx(vViewPosition), Y = dFdy(vViewPosition), a = cross(Y, normal), b = cross(normal, X); float d = dot(X, a), H = (g0 * 1.6 + g1 * .5) * ${(bump * .05).toFixed(4)}; vec3 gr = sign(d) * (dFdx(H) * a + dFdy(H) * b); normal = normalize(abs(d) * normal + clamp(gr, -abs(d) * .7, abs(d) * .7)); }`);
   };
-  return mat;
+  mat.customProgramCacheKey = () => `stone${scale},${bump},${stain},${wet},${moss}`; return mat;
 }
 /** 인물 재질: 어두운 곳에서도 윤곽이 살도록 가장자리에 빛을 두른다 */
 export function rim(src, color = 0x7fa8ff, power = .55) {
@@ -40,8 +40,8 @@ export function rim(src, color = 0x7fa8ff, power = .55) {
   m.onBeforeCompile = (s) => { Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vL;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvL = position;");
     s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nuniform vec3 rimC; uniform float rimP, flash, gone; varying vec3 vL;${NOISE}`)
-      .replace("#include <map_fragment>", "#include <map_fragment>\nfloat burn = n3(vL * 9.) - gone * 1.15; if (gone > 0. && burn < 0.) discard;")
-      .replace("#include <opaque_fragment>", `float fr = pow(1. - max(0., dot(normalize(vViewPosition), normal)), 2.6); outgoingLight += rimC * fr * rimP; outgoingLight = mix(outgoingLight, vec3(3., 2.6, 2.4), flash); if (gone > 0.) outgoingLight += vec3(4., 1.3, .3) * smoothstep(.09, 0., burn);\n#include <opaque_fragment>`); };
+      .replace("#include <map_fragment>", "#include <map_fragment>\nfloat burn = n3(vL * 9.) - gone * 1.15; if (gone > 0. && burn < 0.) discard; diffuseColor.rgb *= .84 + .3 * n3(vL * vec3(30., 26., 30.)) * (.6 + .4 * n3(vL * 7.));")
+      .replace("#include <opaque_fragment>", `float fr = pow(1. - max(0., dot(normalize(vViewPosition), normal)), 2.6); outgoingLight += rimC * fr * rimP; outgoingLight = mix(outgoingLight, vec3(1.5, 1.35, 1.25), flash); if (gone > 0.) outgoingLight += vec3(4., 1.3, .3) * smoothstep(.09, 0., burn);\n#include <opaque_fragment>`); };
   m.customProgramCacheKey = () => "rim"; m.userData.u = u; return m;
 }
 
@@ -53,22 +53,32 @@ export function assemble(kitScene) {
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler();
   return {
     parts, get map() { return map; },
-    put(name, x, y, z, turn = 0, size = .5, tilt = 0) { const g = parts[name]; if (!g) throw new Error("부품 없음: " + name); list.push(g.clone().applyMatrix4(M.compose(new THREE.Vector3(x, y, z), Q.setFromEuler(E.set(tilt, turn, 0)), new THREE.Vector3(size, size, size)))); },
+    put(name, x, y, z, turn = 0, size = .5, tilt = 0, high = 1) { const g = parts[name]; if (!g) throw new Error("부품 없음: " + name); list.push(g.clone().applyMatrix4(M.compose(new THREE.Vector3(x, y, z), Q.setFromEuler(E.set(tilt, turn, 0)), new THREE.Vector3(size, size * high, size)))); },
     build(mat) { const m = new THREE.Mesh(mergeGeometries(list), mat); list.length = 0; m.castShadow = m.receiveShadow = true; return m; },
   };
 }
 
-const GRADE = { uniforms: { tDiffuse: { value: null }, t: { value: 0 }, hurt: { value: 0 }, dim: { value: 0 } }, vertexShader: "varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
-  fragmentShader: `uniform sampler2D tDiffuse; uniform float t, hurt, dim; varying vec2 v;
-  void main(){ vec2 c = v - .5; float r = dot(c, c); vec2 o = c * r * (.005 + hurt * .04); vec3 k = vec3(texture2D(tDiffuse, v + o).r, texture2D(tDiffuse, v).g, texture2D(tDiffuse, v - o).b);
-    float l = dot(k, vec3(.299, .587, .114)); k = mix(vec3(l), k, 1.12); k = mix(k * vec3(.93, .98, 1.1), k * vec3(1.06, 1., .93), smoothstep(.05, .6, l)); k = mix(k, k * k * (3. - 2. * k), .35);
-    k *= 1. - smoothstep(.16, .62, r) * .72; k = mix(k, k * vec3(1.2, .25, .2), hurt * smoothstep(.05, .5, r)); k *= 1. - dim;
-    k += (fract(sin(dot(v * 917. + t, vec2(12.9898, 78.233))) * 43758.5453) - .5) * .022; gl_FragColor = vec4(k, 1.); }` };
+const GRADE = { uniforms: { tDiffuse: { value: null }, t: { value: 0 }, hurt: { value: 0 }, dim: { value: 0 }, punch: { value: 0 }, cool: { value: new THREE.Color(.94, .98, 1.08) }, hot: { value: new THREE.Color(1.06, 1, .94) } }, vertexShader: "varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float t, hurt, dim, punch; uniform vec3 cool, hot; varying vec2 v;
+  void main(){ vec2 c = v - .5; float r = dot(c, c); vec2 o = c * (r * (.004 + hurt * .035) + punch * .006); vec3 k = vec3(texture2D(tDiffuse, v + o).r, texture2D(tDiffuse, v).g, texture2D(tDiffuse, v - o).b);
+    float l = dot(k, vec3(.299, .587, .114)); k = mix(vec3(l), k, 1.1); k *= mix(cool, hot, smoothstep(.05, .6, l)); k = mix(k, k * k * (3. - 2. * k), .32);
+    k *= 1. - smoothstep(.2, .7, r) * .55; k = mix(k, k * vec3(1.25, .3, .25) + vec3(.1, 0., 0.), hurt * smoothstep(.04, .4, r)); k *= 1. - dim;
+    k += (fract(sin(dot(v * 917. + t, vec2(12.9898, 78.233))) * 43758.5453) - .5) * .016; gl_FragColor = vec4(k, 1.); }` };
 
-export function makeStage(holder, { low = false } = {}) {
+/** 장면에서 빼고, 이 물건만 쓰던 그래픽 메모리를 돌려준다. keep에 든 것은 함께 쓰는 것이라 남긴다 */
+export function drop(o, keep) {
+  o.removeFromParent(); o.traverse((m) => { if (m.geometry && !keep?.has(m.geometry)) m.geometry.dispose(); for (const q of m.material ? [m.material].flat() : []) if (!keep?.has(q)) q.dispose(); m.skeleton?.dispose(); if (m.isInstancedMesh) m.dispose(); });
+}
+/** 잠깐 번쩍이는 빛. 빛의 개수가 바뀌면 셰이더를 모두 다시 만들어야 해서, 정해진 개수를 돌려 쓴다 */
+export function flashes(scene, n = 2) {
+  const list = Array.from({ length: n }, () => { const l = new THREE.PointLight(0xffffff, 0, 9, 1.5); scene.add(l); return { l, t: 0, life: 1, power: 0 }; });
+  return { at(x, y, z, color, power, life) { const q = list.reduce((a, b) => a.t <= b.t ? a : b); q.l.position.set(x, y, z); q.l.color.set(color); q.power = power; q.t = q.life = life; }, run(dt) { for (const q of list) { q.t = Math.max(0, q.t - dt); q.l.intensity = q.power * (q.t / q.life) ** 2; } } };
+}
+
+export function makeStage(holder, { low = false, label = '' } = {}) {
   const r = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance" });
-  r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.25; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.domElement.tabIndex = 0; holder.append(r.domElement);
-  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(30, 1, .5, 80);
+  r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.25; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; Object.assign(r.domElement, { tabIndex: 0 }); r.domElement.setAttribute('role', 'application'); r.domElement.setAttribute('aria-label', label); holder.append(r.domElement);
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(30, 1, .5, 90);
   const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: low ? 2 : 4 }), comp = new EffectComposer(r, rt);
   comp.addPass(new RenderPass(scene, camera)); const ao = new GTAOPass(scene, camera, 4, 4); ao.blendIntensity = .9; ao.updateGtaoMaterial({ radius: .45, distanceExponent: 1.4, thickness: 1, scale: 1.1, samples: 12, screenSpaceRadius: false }); ao.enabled = !low; comp.addPass(ao);
   ao.overrideVisibility = function () { this.scene.traverse((o) => { this._visibilityCache.set(o, o.visible); if (o.isPoints || o.isLine || o.isSprite || o.material?.blending === THREE.AdditiveBlending || o.userData.noAO) o.visible = false; }); }; // 빛무리와 불꽃은 그늘 계산에서 뺀다
