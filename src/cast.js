@@ -42,7 +42,7 @@ export function makeCast({ scene, files, arms, moves, extra, dungeonMap, barrelG
     Object.assign(u, { type, body, mats, mix: new THREE.AnimationMixer(body), from: new THREE.Vector3(), to: new THREE.Vector3(), push: new THREE.Vector3() }); return g;
   }
   function person(type) {
-    const g = free[type]?.pop() ?? make(type), u = g.userData; Object.assign(u, { t: 1, dur: .22, hop: 0, turn: 0, now: null, next: null, hold: 0, aim: false, dead: false, idle: type === "me" ? "Idle" : FOE[type].rest }); u.push.set(0, 0, 0); u.mix.stopAllAction(); u.mix.timeScale = 1; u.body.rotation.set(0, 0, 0); u.body.position.set(0, 0, 0); u.body.scale.setScalar(SIZE[type]); if (u.fuse) u.fuse.visible = true;
+    const g = free[type]?.pop() ?? make(type), u = g.userData; Object.assign(u, { t: 1, dur: .22, hop: 0, turn: 0, now: null, next: null, hold: 0, aim: false, dead: false, idle: type === "me" ? "Idle" : FOE[type].rest }); u.push.set(0, 0, 0); g.rotation.set(0, 0, 0); u.mix.stopAllAction(); u.mix.timeScale = 1; u.body.rotation.set(0, 0, 0); u.body.position.set(0, 0, 0); u.body.scale.setScalar(SIZE[type]); if (u.fuse) u.fuse.visible = true;
     u.mats.forEach((m) => { m.userData.u.gone.value = 0; m.userData.u.flash.value = 0; }); g.visible = true; scene.add(g); live.add(g); return g;
   }
   const release = (g) => { if (!live.delete(g)) return; g.removeFromParent(); (free[g.userData.type] ??= []).push(g); };

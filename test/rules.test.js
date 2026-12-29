@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import * as R from "../src/rules.js";
 import { play, median, door } from "./bots.js";
+import { tap } from "../src/tap.js";
 
 /** 손으로 짠 장면. 새 적이 끼어들지 않게 줄 세울 때 쓴다 */
 function scene({ map = "open", me = [2, 3], foes = [], relics = [], ...rest }) {
@@ -134,4 +135,26 @@ test("배우는 판: 가르친 대로 하면 넘어가고, 가만히 있으면 �
   right.forEach((list, i) => { for (const a of list) { const s = R.lesson(i + 1); assert.ok(R.legal(s, a)); assert.ok(R.learned(s, R.step(s, a)), `${i + 1}번째`); } });
   for (let n = 1; n <= R.LESSONS; n++) { const s = R.lesson(n); assert.ok(!R.learned(s, R.step(s, wait))); assert.equal(s.next.length, 0); }
   const s = R.lesson(3); assert.ok(!R.learned(s, R.step(s, { kind: "move", dir: 0 })), "자리를 바꿔야 넘어간다");
+});
+
+// ---------- 바깥 검토에서 나온 문제들 ----------
+test("돌진해서 나를 맞힌 방패병도 가시 갑옷에 쓰러진다", () => {
+  const s = scene({ me: [4, 3], depth: 5, relics: ["thorn"], foes: [["ram", 0, 3, [1, 0]]] }), log = R.step(s, wait); assert.equal(s.hp, 2); assert.deepEqual(log.find((l) => l.t === "die").ids, [50]);
+});
+test("방패병끼리 길이 겹쳐도 적의 순서가 멈출 곳을 바꾸지 않고, 화면이 멈출 칸을 안다", () => {
+  const foes = [["ram", 0, 2, [1, 0]], ["ram", 2, 0, [0, 1]]], end = (list) => { const s = scene({ me: [3, 2], depth: 5, hp: 3, foes: list }), log = R.step(s, wait); return log.filter((l) => l.t === "fire").map((l) => [l.from.join(), l.to.join()]).sort(); };
+  for (const list of [foes, [...foes].reverse()]) { const s = scene({ me: [3, 2], depth: 5, foes: list }), log = R.step(s, wait), to = log.filter((l) => l.t === "fire").map((l) => l.to.join()); assert.equal(new Set(to).size, 2); assert.ok(!to.includes("3,2")); }
+  assert.deepEqual(end(foes), end([...foes].reverse()));
+  const s = scene({ me: [5, 5], down: 9, foes: [["ram", 0, 2, [1, 0]], ["spear", 4, 2]] }), log = R.step(s, wait); assert.ok(log.some((l) => l.t === "clear")); assert.deepEqual(log.find((l) => l.t === "fire").to, [3, 2]); // 방이 비워져도 맞힌 적 앞에서 멈춘다
+});
+test("민 적은 어느 칸으로 갔는지 알려 준다", () => { const s = scene({ relics: ["push"], foes: [["spear", 3, 3]] }), log = R.step(s, { kind: "move", dir: 0 }); assert.deepEqual(log.find((l) => l.t === "push").to, [4, 3]); });
+test("보물을 다 모아도 두 문은 서로 다르다", () => {
+  for (let seed = 1; seed < 40; seed++) { const s = scene({ rng: seed, me: [5, 5], depth: 7, down: 99, relics: [...R.RELICS], foes: [["cannon", 0, 3, [1, 0]], ["spear", 2, 3]] }); R.step(s, wait); assert.notEqual(s.doors[0].gift, s.doors[1].gift); const v = s.doors.findIndex((d) => d.gift === "vital"), max = s.max; R.choose(s, v); assert.equal(s.max, max + 1); assert.equal(new Set(s.relics).size, s.relics.length); }
+});
+test("누르기: 빈칸은 걷고, 적은 바꾸거나 밀고, 안 되는 적은 아무 일도 하지 않는다", () => {
+  const s = scene({ me: [2, 3], foes: [["spear", 2, 1], ["spear", 2, 0], ["axe", 4, 4], ["bomb", 3, 3]] });
+  assert.deepEqual(tap(s, { x: 2, y: 2 }), { dir: 3, swap: false }); assert.deepEqual(tap(s, { x: 2, y: 3 }), { wait: true }); assert.equal(tap(s, { x: 3, y: 4 }), null);
+  assert.deepEqual(tap(s, { x: 2, y: 1, id: 50 }), { dir: 3, swap: true }); assert.equal(tap(s, { x: 2, y: 0, id: 51 }), null, "뒤에 가린 적"); assert.equal(tap(s, { x: 4, y: 4, id: 52 }), null, "비스듬한 적"); assert.equal(tap(s, { x: 9, y: 9, id: 999 }), null, "이미 쓰러진 적");
+  assert.deepEqual(tap(s, { x: 3, y: 3, id: 53 }), { dir: 0, swap: true }); s.relics = ["push"]; assert.deepEqual(tap(s, { x: 3, y: 3, id: 53 }), { dir: 0, swap: false }); assert.deepEqual(tap(s, { x: 3, y: 3, id: 53 }, true), { dir: 0, swap: true });
+  assert.equal(tap(scene({ map: "pillars", me: [2, 1], foes: [["spear", 0, 1]] }), { x: 0, y: 1, id: 50 }), null, "기둥 너머");
 });

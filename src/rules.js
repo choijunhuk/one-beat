@@ -69,7 +69,8 @@ function makeDoors(s) {
   // 처음에는 다루기 쉬운 적부터 보여 준다
   const foes = s.depth === 1 ? ["cannon", "axe"] : s.depth === 2 ? ["cannon", "axe", "bomb", "ram"] : [...FOES], maps = [...MAP_LIST], gifts = RELICS.filter((r) => !has(s, r));
   const take = (list) => list.splice(Math.floor(roll(s) * list.length), 1)[0];
-  const doors = [0, 1].map(() => ({ foe: last ? "king" : take(foes), map: last ? "throne" : take(maps), gift: take(gifts) ?? "gold" }));
+  const doors = [0, 1].map(() => ({ foe: last ? "king" : take(foes), map: last ? "throne" : take(maps), gift: take(gifts) ?? "" })); // 보물을 다 모았으면 금화와 큰 심장이 다시 나온다
+  doors.forEach((d, i) => { d.gift ||= ["gold", "vital"][i]; });
   if (s.hp < s.max && (s.hp === 1 || roll(s) < .55)) doors[roll(s) < .5 ? 0 : 1].gift = "heal";
   return doors;
 }
@@ -78,7 +79,7 @@ export function choose(s, i) {
   const d = s.doors[i]; s.relics = [...s.relics];
   if (d.gift === "heal") s.hp = Math.min(s.max, s.hp + 1);
   else if (d.gift === "gold") s.score += 200;
-  else { s.relics.push(d.gift); if (d.gift === "vital") { s.max++; s.hp++; } }
+  else { if (!has(s, d.gift)) s.relics.push(d.gift); if (d.gift === "vital") { s.max++; s.hp++; } }
   if (d.foe !== "king") s.pool = { ...s.pool, [d.foe]: (s.pool[d.foe] ?? 0) + 2 };
   open(s, d);
 }
@@ -137,7 +138,7 @@ export function step(s, a) {
   if (s.wait > 0) s.wait--;
   if (a.kind === "move") {
     const [dx, dy] = DIRS[a.dir], e = at(s.enemies, s.x + dx, s.y + dy); s.x += dx; s.y += dy; log.push({ t: "move" });
-    if (e) { e.x += dx; e.y += dy; const pit = ground(s, e.x, e.y) === "o"; log.push({ t: "push", id: e.id, fall: pit }); if (pit) { fell.push(e.id); s.enemies = s.enemies.filter((o) => o !== e); } }
+    if (e) { e.x += dx; e.y += dy; const pit = ground(s, e.x, e.y) === "o"; log.push({ t: "push", id: e.id, fall: pit, to: [e.x, e.y] }); if (pit) { fell.push(e.id); s.enemies = s.enemies.filter((o) => o !== e); } }
   } else if (a.kind === "swap") {
     const e = inLine(s, a.dir), { x, y } = e;
     e.x = s.x; e.y = s.y; s.x = x; s.y = y; s.wait = rest(s);
@@ -147,8 +148,8 @@ export function step(s, a) {
   // 1. 겨누던 적이 한꺼번에 친다
   const fired = s.enemies.filter((e) => e.aim); let hurt = false, king = null;
   for (const e of fired) {
-    const c = cells(e, s);
-    log.push({ t: "fire", id: e.id, type: e.type, from: [e.x, e.y], aim: e.aim, cells: c });
+    const c = cells(e, s), f = { t: "fire", id: e.id, type: e.type, from: [e.x, e.y], aim: e.aim, cells: c };
+    log.push(f); if (e.type === "ram") f.path = c.filter(([x, y]) => !(s.x === x && s.y === y) && !at(s.enemies, x, y)); // 닿은 것 바로 앞까지
     for (const [x, y] of c) {
       if (s.x === x && s.y === y) hurt = true;
       const o = at(s.enemies, x, y);
@@ -157,16 +158,16 @@ export function step(s, a) {
     if (e.type === "bomb") e.gone = true;
   }
   if (hurt && s.guard) { s.guard = false; hurt = false; log.push({ t: "guard" }); }
-  if (hurt && has(s, "thorn")) { const near = s.enemies.filter((e) => e.type !== "king" && Math.max(Math.abs(e.x - s.x), Math.abs(e.y - s.y)) === 1); if (near.length) log.push({ t: "thorn" }); near.forEach((e) => dead.add(e)); }
-  for (const e of fired) { // 돌진한 적은 닿은 것 바로 앞까지 간다
+  // 돌진한 적은 쏜 순간의 자리로 멈출 곳을 정한다. 둘이 같은 칸에 멈추면 뒤에 온 쪽이 한 칸 물러선다
+  for (const e of fired) {
     if (e.type === "ram" && !dead.has(e)) {
-      let to = [e.x, e.y];
-      for (const [x, y] of cells(e, s)) { if ((s.x === x && s.y === y) || at(s.enemies, x, y)) break; to = [x, y]; }
-      [e.x, e.y] = to;
+      const f = log.find((l) => l.t === "fire" && l.id === e.id), stop = [...f.path].reverse().find(([x, y]) => !s.enemies.some((o) => o !== e && !dead.has(o) && o.x === x && o.y === y));
+      if (stop) [e.x, e.y] = stop; f.to = [e.x, e.y];
       if (ground(s, e.x, e.y) === "o") { dead.add(e); fell.push(e.id); }
     }
     e.aim = null; e.rest = true; e.beat = (e.beat ?? 0) + 1;
   }
+  if (hurt && has(s, "thorn")) { const near = s.enemies.filter((e) => e.type !== "king" && Math.max(Math.abs(e.x - s.x), Math.abs(e.y - s.y)) === 1); if (near.length) log.push({ t: "thorn" }); near.forEach((e) => dead.add(e)); }
   const alone = s.enemies.filter((e) => e.gone && !dead.has(e)), ids = [...new Set([...fell, ...[...dead].map((e) => e.id)])], n = ids.length;
   if (n) {
     s.kills += n; s.down += n; s.best = Math.max(s.best, n); s.score += n * n * 10; // 한 번에 여럿을 잡을수록 크게
