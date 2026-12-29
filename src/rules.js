@@ -38,6 +38,9 @@ export function cells(e, s) {
   return out;
 }
 
+/** 화면에 예고할 칸. 내가 비켜도 돌진은 같은 줄을 계속 달리므로, 나를 빼고 처음 닿는 적까지 보여 준다 */
+export const warned = (e, s) => cells(e, { ...s, x: -1, y: -1 });
+
 export function legal(s, a) {
   if (s.over) return false;
   if (a.kind === "wait") return true;
@@ -110,7 +113,7 @@ export function step(s, a) {
   if (s.enemies.length < want && (s.turn % every === 0 || s.enemies.length < 2)) {
     const free = [];
     for (let i = 0; i < N; i++) for (const [x, y] of [[i, 0], [i, N - 1], [0, i], [N - 1, i]])
-      if (!at(s.enemies, x, y) && Math.abs(x - s.x) + Math.abs(y - s.y) > 2) free.push([x, y]);
+      if (!at(s.enemies, x, y) && Math.abs(x - s.x) + Math.abs(y - s.y) > 2 && !free.some((f) => f[0] === x && f[1] === y)) free.push([x, y]);
     for (let k = s.turn > 130 ? 2 : 1; k > 0 && free.length; k--) {
       const [x, y] = free.splice(Math.floor(roll(s) * free.length), 1)[0], r = roll(s), t = s.turn;
       const type = t < 8 ? "spear" : t < 20 ? (r < .55 ? "spear" : "cannon") : t < 34 ? (r < .4 ? "spear" : r < .75 ? "cannon" : "bomb") : r < .3 ? "spear" : r < .58 ? "cannon" : r < .78 ? "bomb" : "ram";

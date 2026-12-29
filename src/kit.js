@@ -22,14 +22,14 @@ export function kit(root, id, name) {
     tip(t) { if (q(".tip").textContent !== t) q(".tip").textContent = t; },
     button(label, fn) { // 누르는 순간 반응하고, 키보드로도 된다
       const b = document.createElement("button"); b.type = "button"; b.textContent = label; q(".keys").append(b);
-      b.addEventListener("click", fn); return b;
+      b.addEventListener("click", (e) => { fn(); if (e.detail) q("canvas")?.focus({ preventScroll: true }); }); return b; // 마우스로 눌렀으면 키보드 조작을 게임으로 돌려준다
     },
     over(title, text, label, again) {
-      const o = q(".over"); o.hidden = false;
+      const o = q(".over"), back = [".board", ".hud", ".foot"].map(q); o.hidden = false; back.forEach((e) => { e.inert = true; });
       o.innerHTML = `<div><h2></h2><p></p><button type="button" class="btn"></button></div>`;
       o.querySelector("h2").textContent = title; o.querySelector("p").textContent = text;
       const b = o.querySelector("button"); b.textContent = label;
-      b.addEventListener("click", () => { o.hidden = true; k.board.focus?.(); again(); });
+      b.addEventListener("click", () => { o.hidden = true; back.forEach((e) => { e.inert = false; }); q("canvas")?.focus({ preventScroll: true }); again(); });
       setTimeout(() => alive && !o.hidden && b.focus({ preventScroll: true }), 350); // 급히 누르던 키가 바로 다시 시작시키지 않게
     },
     get paused() { return !q(".over").hidden; },

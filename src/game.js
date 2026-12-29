@@ -1,5 +1,5 @@
 import { kit, space, ease, calm, touch } from "./kit.js";
-import { N, DIRS, create, step, cells, legal, inLine } from "./rules.js";
+import { N, DIRS, create, step, cells, warned, legal, inLine } from "./rules.js";
 
 const RED = 0xc8174c, INK = 0x231f20, GREY = 0xa9a1a4;
 const WARN = "지금 자리는 다음 박자에 맞습니다.";
@@ -51,7 +51,7 @@ export async function start(root) {
 
   function begin() {
     for (const p of pieces.values()) scene.remove(p); pieces.clear(); fx.forEach((f) => scene.remove(f.o)); fx = []; jobs = []; busy = 0; queue = null; mode = false;
-    s = create(Date.now() & 0x7fffffff); put(me, s.x, s.y); me.visible = true; k.score(0); sync(false); hint();
+    s = create(Date.now() & 0x7fffffff); put(me, s.x, s.y); me.visible = true; k.score(0); k.tip(""); sync(false); hint();
   }
 
   /** 규칙의 상태를 화면에 맞춘다 */
@@ -68,11 +68,11 @@ export async function start(root) {
       p.userData.aim = !!e.aim; p.userData.m.color.setHex(e.aim ? 0x7a1030 : e.rest ? GREY : INK);
     }
     // 다음 박자에 맞을 칸
-    const hot = new Set(); for (const e of s.enemies) for (const [x, y] of cells(e, s)) hot.add(y * N + x);
+    const hot = new Set(); for (const e of s.enemies) for (const [x, y] of warned(e, s)) hot.add(y * N + x);
     for (const t of tiles) { const { x, y, base } = t.userData; t.userData.hot = hot.has(y * N + x); t.userData.want = t.userData.hot ? red : base; }
     // 다음 박자에 맞을 적에는 고리를 씌운다
     for (const r of doom) scene.remove(r);
-    doom = s.enemies.filter((e) => s.enemies.some((o) => o !== e && cells(o, s).some(([x, y]) => x === e.x && y === e.y))).map((e) => { const r = new THREE.Mesh(G.ring, new THREE.MeshBasicMaterial({ color: 0xffffff })); r.rotation.x = Math.PI / 2; r.position.set(px(e.x), .04, px(e.y)); scene.add(r); return r; });
+    doom = s.enemies.filter((e) => s.enemies.some((o) => o !== e && warned(o, s).some(([x, y]) => x === e.x && y === e.y))).map((e) => { const r = new THREE.Mesh(G.ring, new THREE.MeshBasicMaterial({ color: 0xffffff })); r.rotation.x = Math.PI / 2; r.position.set(px(e.x), .04, px(e.y)); scene.add(r); return r; });
     for (const g of ghosts) scene.remove(g);
     ghosts = s.next.map((n) => { const g = piece(n.type); put(g, n.x, n.y); g.userData.m.opacity = .22; g.traverse((o) => { o.castShadow = false; }); g.userData.ghost = true; return g; });
     marks();
@@ -147,21 +147,26 @@ export async function start(root) {
 
   // 조작
   const lifeEl = document.createElement("p"); lifeEl.className = "life"; lifeEl.setAttribute("role", "img"); root.querySelector(".hud").append(lifeEl);
-  const swapBtn = k.button("자리 바꾸기", () => { mode = !mode; sync(); if (mode) k.tip("동그라미가 생긴 적 쪽을 고르세요."); });
+  const swapBtn = k.button("자리 바꾸기", function choose() {
+    const wait = busy - performance.now(); if (wait > 0) return later(wait, choose); // 연출이 끝나기 전에 결과가 보이지 않게
+    if (s.over || s.wait) return;
+    mode = !mode; sync(); if (mode) k.tip("동그라미가 생긴 적 쪽을 고르세요.");
+  });
   k.button("기다리기", () => act({ kind: "wait" }));
-  const KEY = { ArrowRight: 0, d: 0, ArrowLeft: 1, a: 1, ArrowDown: 2, s: 2, ArrowUp: 3, w: 3 };
+  const KEY = { ArrowRight: 0, KeyD: 0, ArrowLeft: 1, KeyA: 1, ArrowDown: 2, KeyS: 2, ArrowUp: 3, KeyW: 3 }; // 한글 입력 상태에서도 되게 자판 위치로 본다
   k.listen(window, "keydown", (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey || k.paused) return;
-    const dir = KEY[e.key] ?? KEY[e.key.toLowerCase()];
+    const dir = KEY[e.code];
     if (dir !== undefined) { e.preventDefault(); if (!e.repeat || busy < performance.now()) act({ kind: e.shiftKey || mode ? "swap" : "move", dir }); }
-    else if (e.key === " " && e.target.tagName !== "BUTTON" && e.target.tagName !== "A") { e.preventDefault(); if (!e.repeat) act({ kind: "wait" }); }
+    else if (e.code === "Space" && e.target.tagName !== "BUTTON" && e.target.tagName !== "A") { e.preventDefault(); if (!e.repeat) act({ kind: "wait" }); }
     else if (e.key === "Escape" && mode) { mode = false; sync(); }
   });
   const ray = new THREE.Raycaster(), floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit = new THREE.Vector3();
   k.listen(renderer.domElement, "pointerdown", (e) => {
     const b = renderer.domElement.getBoundingClientRect();
     ray.setFromCamera(new THREE.Vector2((e.clientX - b.left) / b.width * 2 - 1, 1 - (e.clientY - b.top) / b.height * 2), camera);
-    if (!ray.ray.intersectPlane(floor, hit)) return;
+    const top = ray.intersectObjects([me, ...pieces.values()])[0]?.object.parent; // 말의 윗부분은 뒤 칸 위에 겹쳐 보이므로 말부터 본다
+    if (top) hit.copy(top.userData.to); else if (!ray.ray.intersectPlane(floor, hit)) return;
     const x = Math.round(hit.x + (N - 1) / 2), y = Math.round(hit.z + (N - 1) / 2), dx = x - s.x, dy = y - s.y;
     if (!dx && !dy) return act({ kind: "wait" });
     const dir = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 0 : 1) : (dy > 0 ? 2 : 3), foe = inLine(s, dir);

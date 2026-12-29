@@ -25,3 +25,24 @@ test("피할 방법이 없는 턴은 드물다", () => {
   const rate = r.reduce((n, s) => n + s.trapped, 0) / r.reduce((n, s) => n + s.turn, 0);
   assert.ok(rate < .05, `${(rate * 100).toFixed(1)}%`);
 });
+test("움직이거나 기다린 턴에는 예고된 칸에서만 맞는다", () => {
+  let hits = 0;
+  for (let seed = 1; seed <= 400; seed++) {
+    const s = R.create(seed), rnd = R.random(seed + 9);
+    while (!s.over && s.turn < 300) {
+      s.hp = 3; // 돌진병이 나올 때까지 오래 버티게 한다
+      const all = R.actions(s), a = all[Math.floor(rnd() * all.length)], marked = new Set(s.enemies.flatMap((e) => R.warned(e, s)).map(String));
+      const log = R.step(s, a);
+      if (a.kind !== "swap" && log.some((l) => l.t === "hurt")) { hits++; assert.ok(marked.has(String([s.x, s.y])), `씨앗 ${seed}, ${s.turn}턴`); }
+    }
+  }
+  assert.ok(hits > 1000);
+});
+test("한 번에 두 적이 예고되어도 자리가 겹치지 않는다", () => {
+  let pairs = 0;
+  for (let seed = 1; seed <= 200; seed++) {
+    const s = R.create(seed), rnd = R.random(seed);
+    while (s.turn < 260) { s.hp = 3; const all = R.actions(s); R.step(s, all[Math.floor(rnd() * all.length)]); if (s.next.length === 2) { pairs++; assert.notDeepEqual([s.next[0].x, s.next[0].y], [s.next[1].x, s.next[1].y]); } }
+  }
+  assert.ok(pairs > 100);
+});
