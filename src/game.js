@@ -168,12 +168,13 @@ export async function start(root) {
   }
 
   // ---------- 첫 세 턴 ----------
-  // 글은 쓰지 않는다. 할 수 있는 일이 하나뿐인 장면 셋을 이어서 겪고, 그 자리에서 첫 방이 시작된다
+  // 한 장면에 한 줄. 할 수 있는 일이 하나뿐인 장면 셋을 이어서 겪고, 그 자리에서 첫 방이 시작된다
   const KEYCAP = ["→", "←", "↓", "↑"];
   function point(n) {
-    for (const g of glyphs) g.e.remove(); glyphs = []; if (!n) { fx.mark("goal", []); fx.mark("teal", []); root.removeAttribute("data-lesson"); return; } root.dataset.lesson = n;
+    for (const g of glyphs) g.e.remove(); glyphs = []; if (!n) { fx.mark("goal", []); fx.mark("teal", []); root.removeAttribute("data-lesson"); if (s?.lesson) k.tip(""); return; } root.dataset.lesson = n;
     const go = [2, 3].filter((d) => legal(s, { kind: n === 3 ? "swap" : "move", dir: d })), at = go.map((d) => [s.x + DIRS[d][0], s.y + DIRS[d][1]]); fx.mark(n === 3 ? "teal" : "goal", at);
     glyphs = go.map((d, i) => ({ e: el("i", "glyph" + (touch ? " tap" : ""), root, touch ? "<u></u>" : `<kbd>${KEYCAP[d]}</kbd>${n === 3 ? SWAP : ""}`), x: px(at[i][0]), z: px(at[i][1]) - (d === 3 ? .15 : -.1), y: n === 3 ? 1.45 : d === 3 ? .75 : .1 })); glyphs.forEach((g) => g.e.setAttribute("aria-hidden", "true"));
+    k.tip([touch ? "붉은 칸은 곧 베이는 자리입니다. <b>빛나는 칸</b>을 눌러 비키세요." : "붉은 칸은 곧 베이는 자리입니다. <b>위나 아래로</b> 비키세요.", "비키면 적의 마법이 <b>한 줄로 선 적들</b>을 맞힙니다.", touch ? "<b>적을 누르면</b> 자리가 바뀌고, 그 적이 대신 맞습니다." : "적이 있는 쪽으로 가면 <b>자리가 바뀌고</b>, 그 적이 대신 맞습니다."][n - 1]);
     aloud.textContent = n === 3 ? "위나 아래의 적과 자리를 바꾸세요." : "위나 아래로 비키세요.";
   }
   function teach(n, spot, again) {
