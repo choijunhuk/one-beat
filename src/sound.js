@@ -46,6 +46,8 @@ export function makeSound(track) {
     set, wake, change(k, v) { set[k] = v; save(); wake(); mix(); },
     /** 효과음: fx((v, t, to) => v.bell(660, t, .2, 1, to)) */
     fx(fn) { if (!ac || set.mute || !set.sfx || ac.state !== "running") return; try { fn(voice, ac.currentTime + .005, sfx); } catch {} },
+    /** 크게 맞힌 순간 음악을 잠깐 눌러 타격음이 앞에 나오게 한다 */
+    duck(sec = .35) { if (!ac) return; const t = ac.currentTime, m = set.music ** 1.6 * .9; music.gain.cancelScheduledValues(t); music.gain.setTargetAtTime(m * .25, t, .012); music.gain.setTargetAtTime(m, t + sec, .12); },
     danger(v) { want = Math.max(0, Math.min(1, v)); }, scene(n) { if (n !== scene) { scene = n; step = 0; } },
     muffle(on) { if (ac) hush.frequency.setTargetAtTime(on ? 480 : 16000, ac.currentTime, .2); },
     /** 바람, 비, 파도처럼 계속 깔리는 소리 */

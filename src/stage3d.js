@@ -83,7 +83,7 @@ export function makeStage(holder, { low = false, label = '' } = {}) {
   comp.addPass(new RenderPass(scene, camera)); const ao = new GTAOPass(scene, camera, 4, 4); ao.blendIntensity = .9; ao.updateGtaoMaterial({ radius: .45, distanceExponent: 1.4, thickness: 1, scale: 1.1, samples: 12, screenSpaceRadius: false }); ao.enabled = !low; comp.addPass(ao);
   ao.overrideVisibility = function () { this.scene.traverse((o) => { this._visibilityCache.set(o, o.visible); if (o.isPoints || o.isLine || o.isSprite || o.material?.blending === THREE.AdditiveBlending || o.userData.noAO) o.visible = false; }); }; // 빛무리와 불꽃은 그늘 계산에서 뺀다
   const bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), .42, .6, .86); comp.addPass(bloom); const grade = new ShaderPass(GRADE); comp.addPass(new OutputPass()); comp.addPass(grade);
-  let pr = Math.min(devicePixelRatio || 1, low ? 1.4 : 1.75), n = 0, spent = 0, fixed = /[?&]q=high/.test(location.search);
+  let pr = Math.min(devicePixelRatio || 1, low ? 1.4 : 1.75), n = 0, spent = 0, fixed = /[?&](q=high|bench)/.test(location.search);
   const size = (fit) => { const w = holder.clientWidth, h = holder.clientHeight; if (!w || !h) return; r.setPixelRatio(pr); r.setSize(w, h, false); comp.setPixelRatio(pr); comp.setSize(w, h); camera.aspect = w / h; fit?.(w / h); camera.updateProjectionMatrix(); };
   return { r, scene, camera, comp, bloom, ao, grade: grade.uniforms, size,
     /** 느린 기기에서는 그림자 다듬기를 끄고 해상도를 낮춘다 */
