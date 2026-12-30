@@ -73,6 +73,7 @@ src/game.js     판의 흐름, 조작, 카메라
 src/tap.js      누른 곳을 행동으로 바꾸기
 src/room.js     방 여섯 빛깔과 움직이는 바닥, 기둥, 다리
 src/cast.js     인물과 동작
+src/bake.js     인물의 조각을 한 번에 그리게 합치기
 src/fx.js       바닥 예고, 광선, 폭발, 뼛조각
 src/stage3d.js  조명, 후처리(AO, 빛 번짐, 색 보정), 돌 질감 셰이더, 입자
 src/sound.js    WebAudio 악기와 효과음

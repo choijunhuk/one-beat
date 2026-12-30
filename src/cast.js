@@ -1,5 +1,6 @@
 // 인물: 몸, 무기, 동작. 죽은 인물은 버리지 않고 다음에 다시 쓴다
-import { THREE, stone, rim } from "./stage3d.js";
+import { THREE, stone } from "./stage3d.js";
+import { bake } from "./bake.js";
 import { FLAME, fireGeo } from "./room.js";
 import { ease } from "./kit.js";
 import { clone as cloneSkin } from "three/addons/utils/SkeletonUtils.js";
@@ -44,10 +45,10 @@ export function makeCast({ scene, files, arms, moves, extra, dungeonMap, barrelG
     if (type === "hex") { body.traverse((o) => { if (o.isMesh && /head|eye|jaw/i.test(o.name)) o.visible = false; }); const p = give("head", prop("pumpkin_orange_jackolantern")); p.scale.setScalar(.92); p.position.y = -.08; give("handslot.r", prop("Skeleton_Staff")); u.lantern = p; }
     if (type === "bomb") { const b = new THREE.Mesh(barrelGeo, keg); b.scale.setScalar(.92); b.position.set(0, 1.05, -.12); give("head", b); const f = new THREE.Mesh(fireGeo, FLAME); f.position.set(0, 2.02, -.12); f.scale.set(.35, .7, 1); b.parent?.add(f); u.fuse = f; }
     body.traverse((o) => {
-      if (!o.isMesh || o.material === FLAME) return; o.castShadow = o.receiveShadow = true; o.frustumCulled = false; if (fixed.has(o.material)) return;
-      o.material = rim(o.material, type === "me" ? 0x37e8d2 : type === "doll" ? 0xffd98a : FOE[type].rim, .5); if (type === "doll") o.material.color.set(0xc79a5a); else if (FOE[type]?.tone) o.material.color.set(FOE[type].tone); if (/Eyes/i.test(o.name)) { o.material.emissive = new THREE.Color(0x58b7ff); o.material.emissiveIntensity = 3; o.material.userData.eye = true; }
-      if (u.lantern && o.parent === u.lantern || o === u.lantern) { o.material.emissive = new THREE.Color(0xff7a1a); o.material.emissiveIntensity = .22; } mats.push(o.material);
+      if (!o.isMesh || !o.visible || o.material === FLAME || fixed.has(o.material)) return;
+      o.material = o.material.clone(); o.material.userData = { own: true, eye: /Eyes/i.test(o.name), lamp: !!u.lantern && (o === u.lantern || o.parent === u.lantern) }; o.material.roughness = .72; o.material.metalness = 0; if (type === "doll") o.material.color.set(0xc79a5a); else if (FOE[type]?.tone) o.material.color.set(FOE[type].tone);
     });
+    mats.push(bake(type, body, type === "me" ? 0x37e8d2 : type === "doll" ? 0xffd98a : FOE[type].rim, FLAME).material);
     Object.assign(u, { type, body, mats, mix: new THREE.AnimationMixer(body), from: new THREE.Vector3(), to: new THREE.Vector3(), push: new THREE.Vector3() }); return g;
   }
   function person(type) {
@@ -64,7 +65,7 @@ export function makeCast({ scene, files, arms, moves, extra, dungeonMap, barrelG
   const go = (g, x, z, hop = 0, dur = .22) => { const u = g.userData; u.from.copy(g.position).setY(0); u.to.set(x, 0, z); u.t = 0; u.hop = hop; u.dur = dur; };
   const flash = (g, v) => g.userData.mats.forEach((m) => { m.userData.u.flash.value = v; });
   /** 겨누는 동안 붉게, 쉬는 동안 어둡게 */
-  function tint(g, aim, tired) { const u = g.userData, c = FOE[u.type]; if (!c) return; u.aim = aim; for (const m of u.mats) { m.userData.u.rimC.value.setHex(aim ? HOT : c.rim); m.userData.u.rimP.value = aim ? 1.7 : tired ? .25 : .6; if (m.userData.eye) m.emissive.setHex(aim ? 0xff2a1f : 0x58b7ff); } if (u.lantern) u.lantern.traverse((o) => { if (o.material) o.material.emissiveIntensity = aim ? .9 : .22; }); }
+  function tint(g, aim, tired) { const u = g.userData, c = FOE[u.type]; if (!c) return; u.aim = aim; for (const m of u.mats) { m.userData.u.rimC.value.setHex(aim ? HOT : c.rim); m.userData.u.rimP.value = aim ? 1.7 : tired ? .25 : .6; m.userData.u.eyeC.value.setHex(aim ? 0xff2a1f : 0x58b7ff); m.userData.u.lampI.value = aim ? .9 : .22; } }
   /** 쳐서 날려 보낸다. (dx, dz)는 맞은 방향 */
   function fell(g, dx, dz, pit) { const u = g.userData; u.dead = true; u.next = null; u.hold = 0; u.age = 0; u.pit = pit; if (u.fuse) u.fuse.visible = false; play(g, pit ? "Hit_A" : "Death_C_Skeletons", { once: true, speed: 1.5, fade: .04 }); flash(g, 1); u.push.set(dx * 4.6, pit ? .4 : 2.7, dz * 4.6); u.spin = pit ? 0 : (Math.random() < .5 ? -1 : 1) * 3; }
   /** 기둥에 깔린다 */
